@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Indian Truck Simulator 3D</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#101820;color:#fff;font-family:Arial,sans-serif}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none}.top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.brand,.panel,.controls button,.top button{background:#101820d9;border:1px solid #ffffff35;border-radius:12px;color:white;padding:10px 12px;backdrop-filter:blur(8px)}.brand{font-weight:900;color:#ffca28}.panel{pointer-events:auto;max-width:270px}.panel h3{margin:0 0 8px;font-size:15px}.panel button,.controls button,.top button{cursor:pointer;font-weight:700}.panel button{margin:3px;padding:8px;border:1px solid #ffffff40;background:#263746;color:white;border-radius:8px}.panel button.active{background:#e65100}.right{position:absolute;right:12px;top:65px}.left{position:absolute;left:12px;top:65px}.controls{position:absolute;bottom:18px;left:0;right:0;display:flex;justify-content:space-between;padding:0 18px;pointer-events:auto}.controls button{width:68px;height:62px;font-size:23px;background:#14212bd9}.pedals{display:flex;gap:10px}.steer{display:flex;gap:10px}#speed{font-size:22px;font-weight:900;color:#ffca28}#hint{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);background:#101820c9;padding:7px 12px;border-radius:20px;font-size:12px;white-space:nowrap}#garage{position:fixed;inset:0;background:#07111bea;display:flex;align-items:center;justify-content:center;padding:18px;z-index:5}#garage .card{max-width:460px;width:100%;background:#172633;border:1px solid #ffffff35;border-radius:18px;padding:20px}#garage h1{margin:0;color:#ffca28;font-size:24px}#garage p{color:#c9d5dc;font-size:13px;line-height:1.5}#garage label{display:block;margin:12px 0 5px;font-size:13px}#garage select,#garage input{width:100%;padding:10px;border-radius:8px;border:1px solid #ffffff44;background:#0e1922;color:white}#start{width:100%;margin-top:16px;padding:13px;border:0;border-radius:10px;background:#ef6c00;color:white;font-size:17px;font-weight:900}
+@media(max-width:600px){.panel{max-width:190px;font-size:12px}.panel button{padding:6px;font-size:11px}.brand{font-size:12px}.controls button{width:58px;height:56px}}
+</style>
+</head>
+<body>
+<div id="garage"><div class="card"><h1>🚛 INDIAN TRUCK SIMULATOR 3D</h1><p>Garage • Customize your truck, choose a route and drive an endless road. This is the first playable browser prototype.</p>
+<label>Truck colour</label><input id="paint" type="color" value="#d62828">
+<label>Route</label><select id="route"><option value="forest">Green Forest</option><option value="city">Indian City</option><option value="desert">Desert Highway</option><option value="hills">Winding Hills</option></select>
+<label>Weather</label><select id="weather"><option value="sunny">Sunny</option><option value="morning">Morning</option><option value="rain">Rain</option></select>
+<label>Graphics</label><select id="quality"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option><option value="ultra">Ultra</option></select>
+<label><input id="trailer" type="checkbox" checked style="width:auto"> Attach trailer</label><button id="start">START DRIVING</button></div></div>
+<div id="hud"><div class="top"><div class="brand">INDIAN TRUCK SIMULATOR 3D</div><div class="brand">SPEED <span id="speed">0</span> km/h</div><button id="restart">↻ RESTART</button></div>
+<div class="panel left"><h3>🛠️ QUICK GARAGE</h3><button id="garageBtn">Modify truck</button><button data-route="forest">Forest</button><button data-route="city">City</button><button data-route="desert">Desert</button><button data-route="hills">Hills</button></div>
+<div class="panel right"><h3>🌤️ WEATHER</h3><button data-weather="sunny">Sunny</button><button data-weather="morning">Morning</button><button data-weather="rain">Rain</button><h3>🎥 CAMERA</h3><button id="camera">Change camera</button></div>
+<div id="hint">Use ◀ ▶ to steer • ▲ accelerate • ▼ brake</div>
+<div class="controls"><div class="steer"><button id="left">◀</button><button id="right">▶</button></div><div class="pedals"><button id="brake">▼</button><button id="gas">▲</button></div></div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+let scene,camera,renderer,truck,truckPaint,roadParts=[],scenery=[],rain=null,route='forest',weather='sunny',speed=0,distance=0,steer=0,camMode=0,keys={},running=false;
+const $=id=>document.getElementById(id);
+scene=new THREE.Scene();camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,700);camera.position.set(0,5,11);
+renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xddeeff,0x46513c,2));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-8,16,7);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=.8)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const roadMat=mat(0x30343a),lineMat=mat(0xf6e7b0),grassMat=mat(0x426b37),wheelMat=mat(0x17191c),glassMat=new THREE.MeshStandardMaterial({color:0x8ac6df,metalness:.2,roughness:.2});
+function cube(parent,w,h,d,x,y,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function buildTruck(){if(truck)scene.remove(truck);truck=new THREE.Group();truck.position.set(0,0,2);truckPaint=mat($('paint').value,.35);cube(truck,2.1,.65,4.1,0,1.05,0,truckPaint);cube(truck,2,.8,1.65,0,1.75,1.05,truckPaint);cube(truck,1.65,.48,.04,0,1.85,1.89,glassMat);cube(truck,2.12,.16,.18,0,1.15,2.08,mat(0xffd54f));cube(truck,2.15,.12,.12,0,.72,2.05,mat(0x222222));
+for(const x of [-1.12,1.12])for(const z of [-1.35,1.35]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.25,16),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);truck.add(w)}
+for(let i=0;i<2;i++)cube(truck,.12,.16,.12,i?-.7:.7,.85,2.13,mat(0xffe082));
+if($('trailer').checked){const t=cube(truck,2.25,1.5,4.7,0,1.45,-4.15,mat(0xb7bec5));for(const x of [-1.18,1.18])for(const z of [-5.6,-3.2]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.46,.46,.22,16),wheelMat);w.rotation.z=Math.PI/2;w.position.set(x,.48,z);truck.add(w)}}
+scene.add(truck)}
+function clearWorld(){for(const o of [...roadParts,...scenery])scene.remove(o);roadParts=[];scenery=[]}
+function buildWorld(){clearWorld();const ground=cube(scene,180,.2,620,0,-.25,-260,mat(route==='desert'?0xc8a05b:route==='city'?0x555b60:0x426b37));scenery.push(ground);
+for(let i=0;i<32;i++){let z=15-i*18;const road=cube(scene,10,.12,18,0,-.08,z,roadMat);roadParts.push(road);for(const x of [-3.3,3.3]){const line=cube(scene,.12,.025,7,x,.0,z,lineMat);roadParts.push(line)}}
+for(let i=0;i<85;i++){let z=12-i*8,x=(i%2?1:-1)*(8+Math.random()*18);if(route==='city'){const b=cube(scene,4+Math.random()*5,5+Math.random()*17,4,x,2,z,mat([0x9b8170,0x738a9b,0xc49b63][i%3]));b.position.y=b.geometry.parameters.height/2;scenery.push(b)}else{const trunk=cube(scene,.45,2,.45,x,1,z,mat(0x654321));const crown=new THREE.Mesh(new THREE.ConeGeometry(route==='desert'?1.2:2,route==='desert'?3:4,7),mat(route==='desert'?0x47733b:0x245b32));crown.position.set(x,3,z);scene.add(crown);scenery.push(trunk,crown)}}}
+function setWeather(w){weather=w;scene.fog=new THREE.Fog(w==='rain'?0x87939b:w==='morning'?0xb7cbd4:0x9bc9e8,25,180);renderer.setClearColor(w==='rain'?0x82919b:w==='morning'?0xa9c8d8:0x87ceeb);sun.intensity=w==='rain'?.65:w==='morning'?1.25:2.2;if(rain)scene.remove(rain);rain=null;if(w==='rain'){const g=new THREE.BufferGeometry(),a=[];for(let i=0;i<900;i++)a.push((Math.random()-.5)*65,Math.random()*24,(Math.random()-.5)*100);g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));rain=new THREE.Points(g,new THREE.PointsMaterial({color:0xddeeff,size:.12}));scene.add(rain)}}
+function restart(){speed=0;distance=0;steer=0;truck.position.set(0,0,2);buildWorld()}
+function start(){route=$('route').value;setWeather($('weather').value);buildTruck();buildWorld();$('garage').style.display='none';running=true;restart()}
+$('start').onclick=start;$('restart').onclick=()=>{restart();running=true};$('garageBtn').onclick=()=>$('garage').style.display='flex';$('camera').onclick=()=>camMode=(camMode+1)%3;
+document.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>{route=b.dataset.route;buildWorld()});document.querySelectorAll('[data-weather]').forEach(b=>b.onclick=()=>setWeather(b.dataset.weather));
+$('paint').oninput=()=>{if(truckPaint)truckPaint.color.set($('paint').value)};
+function bind(id,key){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,()=>keys[key]=false))}
+bind('gas','gas');bind('brake','brake');bind('left','left');bind('right','right');addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+function animate(){requestAnimationFrame(animate);if(running){if(keys.gas||keys.arrowup||keys.w)speed=Math.min(115,speed+0.22);else speed=Math.max(0,speed-.08);if(keys.brake||keys.arrowdown||keys.s)speed=Math.max(0,speed-.5);steer+=(keys.left||keys.arrowleft||keys.a?-.045:0)+(keys.right||keys.arrowright||keys.d?.045:0);steer*=.96;truck.position.x=Math.max(-3.6,Math.min(3.6,truck.position.x+steer*speed*.018));distance+=speed*.025;roadParts.forEach(o=>{o.position.z+=speed*.025;if(o.position.z>20)o.position.z-=576});scenery.forEach(o=>{o.position.z+=speed*.025;if(o.position.z>20)o.position.z-=690});if(rain){const p=rain.geometry.attributes.position;for(let i=1;i<p.count;i+=3){p.array[i]-=.45;if(p.array[i]<0)p.array[i]=24}p.needsUpdate=true}}
+$('speed').textContent=Math.round(speed);let target=camMode===0?new THREE.Vector3(truck.position.x,5.3,10.5):camMode===1?new THREE.Vector3(truck.position.x,2.8,5.5):new THREE.Vector3(truck.position.x+8,8,8);camera.position.lerp(target,.08);camera.lookAt(truck.position.x,1.2,-5);renderer.render(scene,camera)}
+buildTruck();buildWorld();setWeather('sunny');animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
